@@ -1,0 +1,1690 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SIMPRO - Sistem Informasi Manajemen Proyek</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.sheetjs.com/xlsx-0.20.0/package/dist/xlsx.full.min.js"></script>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        display: ['Space Grotesk', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace']
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        :root {
+            --bg: #050807;
+            --bg-secondary: #0a0f0d;
+            --fg: #e8f0ec;
+            --muted: #5a6b63;
+            --accent: #00d97e;
+            --accent-dim: #00a85f;
+            --card: #0d1410;
+            --border: #1a2820;
+            --warning: #ffb020;
+            --danger: #ff4757;
+            --admin: #818cf8;
+        }
+
+        * { box-sizing: border-box; }
+
+        body {
+            font-family: 'Space Grotesk', sans-serif;
+            background: var(--bg);
+            color: var(--fg);
+            min-height: 100vh;
+            margin: 0;
+        }
+
+        .bg-pattern {
+            background-image: 
+                radial-gradient(ellipse at 30% 20%, rgba(0, 217, 126, 0.08) 0%, transparent 50%),
+                radial-gradient(ellipse at 70% 80%, rgba(129, 140, 248, 0.05) 0%, transparent 40%),
+                linear-gradient(180deg, var(--bg) 0%, var(--bg-secondary) 100%);
+        }
+
+        .glass-card {
+            background: linear-gradient(145deg, rgba(13, 20, 16, 0.95), rgba(10, 15, 13, 0.98));
+            backdrop-filter: blur(20px);
+            border: 1px solid var(--border);
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, var(--accent), var(--accent-dim));
+            color: var(--bg);
+            font-weight: 600;
+            transition: all 0.3s ease;
+            border: none;
+            cursor: pointer;
+        }
+        .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 8px 25px rgba(0, 217, 126, 0.3); }
+        .btn-primary:active { transform: translateY(0); }
+        .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+
+        .btn-admin {
+            background: linear-gradient(135deg, #818cf8, #6366f1);
+            color: white;
+            font-weight: 600;
+            transition: all 0.3s ease;
+            border: none;
+            cursor: pointer;
+        }
+        .btn-admin:hover { transform: translateY(-2px); box-shadow: 0 8px 25px rgba(129, 140, 248, 0.3); }
+
+        .btn-danger {
+            background: linear-gradient(135deg, #ff4757, #ee3b4d);
+            color: white;
+            font-weight: 600;
+            transition: all 0.3s ease;
+            border: none;
+            cursor: pointer;
+        }
+        .btn-danger:hover { transform: translateY(-2px); box-shadow: 0 8px 25px rgba(255, 71, 87, 0.3); }
+
+        .input-field {
+            background: var(--bg);
+            border: 1px solid var(--border);
+            color: var(--fg);
+            transition: all 0.3s ease;
+        }
+        .input-field:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px rgba(0, 217, 126, 0.1); }
+        .input-field::placeholder { color: var(--muted); }
+
+        #map { height: 250px; border-radius: 12px; border: 1px solid var(--border); }
+        .leaflet-container { background: var(--bg-secondary); }
+
+        .tab-btn {
+            position: relative;
+            color: var(--muted);
+            transition: all 0.3s ease;
+            padding: 0.75rem 0;
+            background: none;
+            border: none;
+            cursor: pointer;
+            font-family: inherit;
+            font-size: inherit;
+            white-space: nowrap;
+        }
+        .tab-btn.active { color: var(--accent); }
+        .tab-btn.active::after {
+            content: ''; position: absolute; bottom: 0; left: 0; right: 0; height: 2px;
+            background: var(--accent); border-radius: 2px;
+        }
+
+        .progress-bar { background: var(--bg); overflow: hidden; border-radius: 999px; }
+        .progress-fill { background: linear-gradient(90deg, var(--accent-dim), var(--accent)); transition: width 0.8s ease; border-radius: 999px; }
+
+        .photo-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(90px, 1fr)); gap: 8px; }
+        .photo-item {
+            aspect-ratio: 1; overflow: hidden; border-radius: 8px; border: 1px solid var(--border);
+            position: relative; cursor: pointer; transition: all 0.3s ease;
+        }
+        .photo-item:hover { border-color: var(--accent); transform: scale(1.02); }
+        .photo-item img { width: 100%; height: 100%; object-fit: cover; }
+
+        .fade-in { animation: fadeIn 0.5s ease forwards; }
+        .slide-up { animation: slideUp 0.6s ease forwards; }
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+        @keyframes slideUp { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+        @keyframes pulse-glow { 0%, 100% { box-shadow: 0 0 20px rgba(0, 217, 126, 0.2); } 50% { box-shadow: 0 0 40px rgba(0, 217, 126, 0.4); } }
+        .animate-pulse-glow { animation: pulse-glow 2s ease-in-out infinite; }
+
+        .modal-overlay { 
+            background: rgba(5, 8, 7, 0.95); 
+            backdrop-filter: blur(10px);
+            position: fixed;
+            inset: 0;
+            z-index: 100;
+            display: none;
+            align-items: center;
+            justify-content: center;
+        }
+        .modal-overlay.active { display: flex; }
+
+        .scrollbar-thin::-webkit-scrollbar { width: 5px; height: 5px; }
+        .scrollbar-thin::-webkit-scrollbar-track { background: var(--bg); }
+        .scrollbar-thin::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+        .login-container { min-height: 100vh; display: flex; align-items: center; justify-content: center; }
+
+        /* Running text */
+        .running-text-container {
+            overflow: hidden;
+            background: linear-gradient(90deg, var(--accent-dim), var(--accent), var(--accent-dim));
+            color: var(--bg);
+        }
+        .running-text {
+            display: inline-block;
+            white-space: nowrap;
+            animation: runText 20s linear infinite;
+            padding-left: 100%;
+        }
+        @keyframes runText {
+            0% { transform: translateX(0); }
+            100% { transform: translateX(-100%); }
+        }
+
+        /* S-Curve Chart */
+        .s-curve-container { position: relative; height: 300px; }
+    </style>
+</head>
+<body class="bg-pattern">
+    <!-- Login Page -->
+    <div id="loginPage" class="login-container px-4">
+        <div class="w-full max-w-md">
+            <div class="text-center mb-8 slide-up">
+                <div class="w-20 h-20 rounded-2xl bg-gradient-to-br from-[var(--accent)] to-[var(--accent-dim)] flex items-center justify-center mx-auto mb-4 animate-pulse-glow">
+                    <svg class="w-10 h-10 text-[var(--bg)]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/>
+                    </svg>
+                </div>
+                <h1 class="font-display font-bold text-3xl tracking-tight">SIMPRO</h1>
+                <p class="text-[var(--muted)] mt-2 text-sm">Sistem Informasi Manajemen Proyek</p>
+            </div>
+
+            <div class="glass-card rounded-2xl p-8 slide-up" style="animation-delay: 0.1s">
+                <div class="flex gap-4 mb-6 border-b border-[var(--border)]">
+                    <button class="tab-btn active" onclick="switchAuthTab('login')">Masuk</button>
+                    <button class="tab-btn" onclick="switchAuthTab('signup')">Daftar</button>
+                </div>
+
+                <form id="loginForm" class="space-y-4">
+                    <div>
+                        <label class="block text-sm text-[var(--muted)] mb-2">Username</label>
+                        <input type="text" id="loginUsername" class="input-field w-full px-4 py-3 rounded-xl" placeholder="Masukkan username" required>
+                    </div>
+                    <div>
+                        <label class="block text-sm text-[var(--muted)] mb-2">Password</label>
+                        <input type="password" id="loginPassword" class="input-field w-full px-4 py-3 rounded-xl" placeholder="Masukkan password" required>
+                    </div>
+                    <button type="submit" class="btn-primary w-full py-3 rounded-xl flex items-center justify-center gap-2">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 16l-4-4m0 0l4-4m-4 4h14m-5 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h7a3 3 0 013 3v1"/>
+                        </svg>
+                        Masuk
+                    </button>
+                </form>
+
+                <form id="signupForm" class="space-y-4 hidden">
+                    <div>
+                        <label class="block text-sm text-[var(--muted)] mb-2">Nama Lengkap</label>
+                        <input type="text" id="signupName" class="input-field w-full px-4 py-3 rounded-xl" placeholder="Nama lengkap" required>
+                    </div>
+                    <div>
+                        <label class="block text-sm text-[var(--muted)] mb-2">Username</label>
+                        <input type="text" id="signupUsername" class="input-field w-full px-4 py-3 rounded-xl" placeholder="Pilih username" required>
+                    </div>
+                    <div>
+                        <label class="block text-sm text-[var(--muted)] mb-2">Email</label>
+                        <input type="email" id="signupEmail" class="input-field w-full px-4 py-3 rounded-xl" placeholder="Alamat email" required>
+                    </div>
+                    <div>
+                        <label class="block text-sm text-[var(--muted)] mb-2">Password</label>
+                        <input type="password" id="signupPassword" class="input-field w-full px-4 py-3 rounded-xl" placeholder="Minimal 6 karakter" required minlength="6">
+                    </div>
+                    <div>
+                        <label class="block text-sm text-[var(--muted)] mb-2">Jabatan</label>
+                        <select id="signupJabatan" class="input-field w-full px-4 py-3 rounded-xl" required>
+                            <option value="">Pilih Jabatan</option>
+                            <option value="Site Manager">Site Manager</option>
+                            <option value="Site Engineer">Site Engineer</option>
+                            <option value="Pengawas">Pengawas</option>
+                            <option value="Mandor">Mandor</option>
+                            <option value="Staff Administrasi">Staff Administrasi</option>
+                        </select>
+                    </div>
+                    <button type="submit" class="btn-primary w-full py-3 rounded-xl">Daftar Akun</button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Main App -->
+    <div id="mainApp" class="hidden">
+        <!-- Running Text Announcement -->
+        <div id="runningTextBar" class="running-text-container py-2">
+            <div class="running-text font-medium text-sm"></div>
+        </div>
+
+        <!-- Header -->
+        <header class="glass-card border-b border-[var(--border)] sticky top-0 z-50">
+            <div class="max-w-7xl mx-auto px-4 py-3">
+                <div class="flex items-center justify-between">
+                    <div class="flex items-center gap-3">
+                        <div class="w-10 h-10 rounded-lg bg-gradient-to-br from-[var(--accent)] to-[var(--accent-dim)] flex items-center justify-center flex-shrink-0">
+                            <svg class="w-6 h-6 text-[var(--bg)]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/>
+                            </svg>
+                        </div>
+                        <div class="min-w-0">
+                            <h1 class="font-display font-bold text-base sm:text-lg tracking-tight truncate">SIMPRO</h1>
+                            <p class="text-xs text-[var(--muted)] truncate">Satker Pelaksanaan Prasarana Strategis NTT - by RQee 2026</p>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-3">
+                        <div class="text-right hidden sm:block">
+                            <p id="userName" class="text-sm font-medium">-</p>
+                            <p id="userRole" class="text-xs text-[var(--muted)]">-</p>
+                        </div>
+                        <span id="currentTime" class="text-sm font-mono text-[var(--accent)]"></span>
+                        <button onclick="logout()" class="p-2 rounded-lg hover:bg-[var(--bg)] transition-colors" title="Logout">
+                            <svg class="w-5 h-5 text-[var(--danger)]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/>
+                            </svg>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </header>
+
+        <!-- Navigation Tabs -->
+        <nav class="glass-card border-b border-[var(--border)] sticky top-[60px] z-40">
+            <div class="max-w-7xl mx-auto px-4 py-2 flex gap-2 overflow-x-auto scrollbar-thin">
+                <button class="tab-btn active" data-tab="absensi">Absensi</button>
+                <button class="tab-btn" data-tab="laporan">Laporan</button>
+                <button class="tab-btn" data-tab="rekapan">Rekapan</button>
+                <button class="tab-btn" data-tab="galeri">Galeri</button>
+                <button id="adminPaketTab" class="tab-btn hidden" data-tab="paket">Paket</button>
+                <button id="adminUsersTab" class="tab-btn hidden" data-tab="users">Users</button>
+                <button id="adminBeritaTab" class="tab-btn hidden" data-tab="berita">Berita</button>
+            </div>
+        </nav>
+
+        <!-- Main Content -->
+        <main class="max-w-7xl mx-auto px-4 py-6">
+            <!-- Absensi Tab -->
+            <section id="tab-absensi" class="tab-content fade-in">
+                <div class="grid lg:grid-cols-2 gap-6">
+                    <div class="glass-card rounded-2xl p-5">
+                        <div class="flex items-center justify-between mb-4">
+                            <h2 class="font-display font-bold text-lg">Lokasi Absensi</h2>
+                            <span id="locationStatus" class="text-xs px-3 py-1 rounded-full bg-[var(--bg)] text-[var(--muted)]">Menunggu</span>
+                        </div>
+                        <div id="map" class="mb-4"></div>
+                        <div class="grid grid-cols-2 gap-3 mb-3">
+                            <div class="bg-[var(--bg)] rounded-lg p-3"><p class="text-xs text-[var(--muted)] mb-1">Latitude</p><p id="latitude" class="font-mono text-sm">-</p></div>
+                            <div class="bg-[var(--bg)] rounded-lg p-3"><p class="text-xs text-[var(--muted)] mb-1">Longitude</p><p id="longitude" class="font-mono text-sm">-</p></div>
+                        </div>
+                        <button id="getLocationBtn" class="btn-primary w-full py-3 rounded-xl">Ambil Lokasi</button>
+                    </div>
+
+                    <div class="glass-card rounded-2xl p-5">
+                        <h2 class="font-display font-bold text-lg mb-4">Form Absensi</h2>
+                        <form id="attendanceForm" class="space-y-4">
+                            <div>
+                                <label class="block text-sm text-[var(--muted)] mb-2">Nama Lengkap</label>
+                                <input type="text" id="absenNama" class="input-field w-full px-4 py-3 rounded-xl" required>
+                            </div>
+                            <div class="grid grid-cols-2 gap-3">
+                                <div>
+                                    <label class="block text-sm text-[var(--muted)] mb-2">NIP/NIK</label>
+                                    <input type="text" id="absenNip" class="input-field w-full px-4 py-3 rounded-xl" required>
+                                </div>
+                                <div>
+                                    <label class="block text-sm text-[var(--muted)] mb-2">Jabatan</label>
+                                    <select id="absenJabatan" class="input-field w-full px-4 py-3 rounded-xl" required>
+                                        <option value="">Pilih</option>
+                                        <option value="Site Manager">Site Manager</option>
+                                        <option value="Site Engineer">Site Engineer</option>
+                                        <option value="Pengawas">Pengawas</option>
+                                        <option value="Mandor">Mandor</option>
+                                        <option value="Tukang">Tukang</option>
+                                        <option value="Operator">Operator</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div>
+                                <label class="block text-sm text-[var(--muted)] mb-2">Paket Pekerjaan</label>
+                                <select id="absenPaket" class="input-field w-full px-4 py-3 rounded-xl" required>
+                                    <option value="">Pilih Paket</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-sm text-[var(--muted)] mb-2">Tipe Absensi</label>
+                                <div class="grid grid-cols-2 gap-3">
+                                    <label class="cursor-pointer">
+                                        <input type="radio" name="tipeAbsen" value="Masuk" class="hidden peer" checked>
+                                        <div class="peer-checked:border-[var(--accent)] peer-checked:bg-[var(--accent)]/10 border border-[var(--border)] rounded-xl p-3 text-center transition-all"><span class="font-medium text-sm">Masuk</span></div>
+                                    </label>
+                                    <label class="cursor-pointer">
+                                        <input type="radio" name="tipeAbsen" value="Pulang" class="hidden peer">
+                                        <div class="peer-checked:border-[var(--accent)] peer-checked:bg-[var(--accent)]/10 border border-[var(--border)] rounded-xl p-3 text-center transition-all"><span class="font-medium text-sm">Pulang</span></div>
+                                    </label>
+                                </div>
+                            </div>
+                            <button type="submit" id="submitAbsen" class="btn-primary w-full py-3 rounded-xl" disabled>Simpan Absensi</button>
+                        </form>
+                    </div>
+                </div>
+                <div class="glass-card rounded-2xl p-5 mt-6">
+                    <h2 class="font-display font-bold text-lg mb-4">Riwayat Absensi Hari Ini</h2>
+                    <div id="attendanceHistory" class="space-y-2 max-h-60 overflow-y-auto scrollbar-thin"></div>
+                </div>
+            </section>
+
+            <!-- Laporan Tab -->
+            <section id="tab-laporan" class="tab-content hidden">
+                <div class="glass-card rounded-2xl p-5 slide-up">
+                    <h2 class="font-display font-bold text-lg mb-6">Laporan Progress Harian</h2>
+                    <form id="progressForm" class="space-y-5">
+                        <div class="grid md:grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-sm text-[var(--muted)] mb-2">Paket Pekerjaan</label>
+                                <select id="laporanPaket" class="input-field w-full px-4 py-3 rounded-xl" required>
+                                    <option value="">Pilih Paket</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-sm text-[var(--muted)] mb-2">Nama Petugas</label>
+                                <input type="text" id="laporanPetugas" class="input-field w-full px-4 py-3 rounded-xl" required>
+                            </div>
+                        </div>
+                        <div class="grid md:grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-sm text-[var(--muted)] mb-2">Jabatan</label>
+                                <select id="laporanJabatan" class="input-field w-full px-4 py-3 rounded-xl" required>
+                                    <option value="">Pilih Jabatan</option>
+                                    <option value="Site Manager">Site Manager</option>
+                                    <option value="Site Engineer">Site Engineer</option>
+                                    <option value="Pengawas">Pengawas</option>
+                                    <option value="Mandor">Mandor</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-sm text-[var(--muted)] mb-2">Tanggal</label>
+                                <input type="date" id="laporanTanggal" class="input-field w-full px-4 py-3 rounded-xl" required>
+                            </div>
+                        </div>
+                        <div>
+                            <label class="block text-sm text-[var(--muted)] mb-2">Rencana Kerja</label>
+                            <textarea id="laporanRencana" class="input-field w-full px-4 py-3 rounded-xl" rows="2" required></textarea>
+                        </div>
+                        <div>
+                            <div class="flex items-center justify-between mb-2">
+                                <label class="text-sm text-[var(--muted)]">Progress Per Item</label>
+                                <button type="button" onclick="addProgressItem()" class="text-[var(--accent)] text-sm flex items-center gap-1">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+                                    Tambah
+                                </button>
+                            </div>
+                            <div id="progressItems" class="space-y-2"></div>
+                        </div>
+                        <div class="grid md:grid-cols-2 gap-4">
+                            <div class="bg-[var(--bg)] rounded-xl p-4">
+                                <p class="text-sm text-[var(--muted)] mb-2">Progress Rencana (%)</p>
+                                <input type="number" id="progressRencana" class="input-field w-full px-3 py-2 rounded-lg text-center text-lg font-mono" min="0" max="100" value="0">
+                            </div>
+                            <div class="bg-[var(--bg)] rounded-xl p-4">
+                                <p class="text-sm text-[var(--muted)] mb-2">Progress Actual (%)</p>
+                                <p id="progressActual" class="text-2xl font-mono text-[var(--accent)] text-center py-2">0%</p>
+                            </div>
+                        </div>
+                        <div class="bg-[var(--bg)] rounded-xl p-4">
+                            <div class="flex items-center justify-between mb-2">
+                                <span class="text-sm">Deviasi</span>
+                                <span id="deviasi" class="font-mono text-sm">0%</span>
+                            </div>
+                            <div class="progress-bar h-2">
+                                <div id="deviasiBar" class="h-full rounded-full transition-all" style="width: 0%"></div>
+                            </div>
+                        </div>
+                        <div>
+                            <label class="block text-sm text-[var(--muted)] mb-2">Permasalahan</label>
+                            <textarea id="laporanMasalah" class="input-field w-full px-4 py-3 rounded-xl" rows="2"></textarea>
+                        </div>
+                        <div>
+                            <label class="block text-sm text-[var(--muted)] mb-2">Tindak Lanjut</label>
+                            <textarea id="laporanTindak" class="input-field w-full px-4 py-3 rounded-xl" rows="2"></textarea>
+                        </div>
+                        <div>
+                            <label class="block text-sm text-[var(--muted)] mb-2">Keterangan</label>
+                            <textarea id="laporanKeterangan" class="input-field w-full px-4 py-3 rounded-xl" rows="2"></textarea>
+                        </div>
+                        <div>
+                            <label class="block text-sm text-[var(--muted)] mb-2">Upload Foto</label>
+                            <div id="photoDropZone" class="border-2 border-dashed border-[var(--border)] rounded-xl p-4 text-center hover:border-[var(--accent)] transition-colors cursor-pointer">
+                                <svg class="w-8 h-8 mx-auto mb-2 text-[var(--muted)]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+                                <p class="text-sm text-[var(--muted)]">Klik atau drag foto</p>
+                                <input type="file" id="photoInput" class="hidden" multiple accept="image/*">
+                            </div>
+                            <div id="photoPreview" class="photo-grid mt-3"></div>
+                        </div>
+                        <button type="submit" class="btn-primary w-full py-3 rounded-xl">Simpan Laporan</button>
+                    </form>
+                </div>
+            </section>
+
+            <!-- Rekapan Tab -->
+            <section id="tab-rekapan" class="tab-content hidden">
+                <div class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-6">
+                    <div class="glass-card rounded-xl p-4"><p class="text-xs text-[var(--muted)] mb-1">Total Absensi</p><p id="statAbsensi" class="text-xl font-bold font-mono">0</p></div>
+                    <div class="glass-card rounded-xl p-4"><p class="text-xs text-[var(--muted)] mb-1">Total Laporan</p><p id="statLaporan" class="text-xl font-bold font-mono">0</p></div>
+                    <div class="glass-card rounded-xl p-4"><p class="text-xs text-[var(--muted)] mb-1">Rata-rata Progress</p><p id="statProgress" class="text-xl font-bold font-mono">0%</p></div>
+                    <div class="glass-card rounded-xl p-4"><p class="text-xs text-[var(--muted)] mb-1">Total Paket</p><p id="statPaket" class="text-xl font-bold font-mono">0</p></div>
+                </div>
+
+                <div id="exportSection" class="glass-card rounded-2xl p-5 mb-6 hidden">
+                    <div class="flex items-center justify-between flex-wrap gap-3">
+                        <div>
+                            <h2 class="font-display font-bold text-lg">Ekspor Data</h2>
+                            <p class="text-sm text-[var(--muted)]">Download semua data dalam format Excel</p>
+                        </div>
+                        <button onclick="exportToExcel()" class="btn-admin px-5 py-2 rounded-xl flex items-center gap-2">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+                            Download Excel
+                        </button>
+                    </div>
+                </div>
+
+                <div class="glass-card rounded-2xl p-5 mb-6">
+                    <h2 class="font-display font-bold text-lg mb-4">Grafik Kurva S (Rencana vs Actual)</h2>
+                    <div class="s-curve-container">
+                        <canvas id="sCurveChart"></canvas>
+                    </div>
+                    <div class="flex justify-center gap-6 mt-4 text-sm">
+                        <span class="flex items-center gap-2"><span class="w-3 h-3 rounded-full bg-[var(--admin)]"></span> Rencana</span>
+                        <span class="flex items-center gap-2"><span class="w-3 h-3 rounded-full bg-[var(--accent)]"></span> Actual</span>
+                    </div>
+                </div>
+
+                <div class="glass-card rounded-2xl p-5">
+                    <h2 class="font-display font-bold text-lg mb-4">Daftar Laporan</h2>
+                    <div id="reportList" class="space-y-2 max-h-96 overflow-y-auto scrollbar-thin"></div>
+                </div>
+            </section>
+
+            <!-- Galeri Tab -->
+            <section id="tab-galeri" class="tab-content hidden">
+                <div class="glass-card rounded-2xl p-5">
+                    <div class="flex items-center justify-between mb-4">
+                        <h2 class="font-display font-bold text-lg">Galeri Foto</h2>
+                        <select id="filterPaket" class="input-field px-3 py-2 rounded-xl text-sm">
+                            <option value="">Semua Paket</option>
+                        </select>
+                    </div>
+                    <div id="galeriGrid" class="photo-grid"></div>
+                </div>
+            </section>
+
+            <!-- Admin: Paket Tab -->
+            <section id="tab-paket" class="tab-content hidden">
+                <div class="glass-card rounded-2xl p-5">
+                    <div class="flex items-center justify-between mb-6">
+                        <h2 class="font-display font-bold text-lg">Manajemen Paket Pekerjaan</h2>
+                        <button onclick="openPaketModal()" class="btn-admin px-4 py-2 rounded-xl">Tambah Paket</button>
+                    </div>
+                    <div id="paketList" class="space-y-2 max-h-96 overflow-y-auto scrollbar-thin"></div>
+                </div>
+            </section>
+
+            <!-- Admin: Users Tab -->
+            <section id="tab-users" class="tab-content hidden">
+                <div class="glass-card rounded-2xl p-5">
+                    <div class="flex items-center justify-between mb-6">
+                        <h2 class="font-display font-bold text-lg">Manajemen User</h2>
+                        <button onclick="openUserModal()" class="btn-admin px-4 py-2 rounded-xl">Tambah User</button>
+                    </div>
+                    <div id="userList" class="space-y-2 max-h-96 overflow-y-auto scrollbar-thin"></div>
+                </div>
+            </section>
+
+            <!-- Admin: Berita Tab -->
+            <section id="tab-berita" class="tab-content hidden">
+                <div class="grid lg:grid-cols-2 gap-6">
+                    <div class="glass-card rounded-2xl p-5">
+                        <h2 class="font-display font-bold text-lg mb-4">Running Text Announcement</h2>
+                        <div class="space-y-4">
+                            <div>
+                                <label class="block text-sm text-[var(--muted)] mb-2">Teks Pengumuman</label>
+                                <textarea id="runningTextInput" class="input-field w-full px-4 py-3 rounded-xl" rows="3" placeholder="Masukkan teks yang akan berjalan..."></textarea>
+                            </div>
+                            <div class="flex gap-3">
+                                <button onclick="saveRunningText()" class="btn-primary flex-1 py-2 rounded-xl">Simpan</button>
+                                <button onclick="clearRunningText()" class="btn-danger px-4 py-2 rounded-xl">Hapus</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="glass-card rounded-2xl p-5">
+                        <h2 class="font-display font-bold text-lg mb-4">Berita Terkini</h2>
+                        <div class="space-y-4">
+                            <div>
+                                <label class="block text-sm text-[var(--muted)] mb-2">Judul Berita</label>
+                                <input type="text" id="beritaJudul" class="input-field w-full px-4 py-3 rounded-xl" placeholder="Judul berita">
+                            </div>
+                            <div>
+                                <label class="block text-sm text-[var(--muted)] mb-2">Isi Berita</label>
+                                <textarea id="beritaIsi" class="input-field w-full px-4 py-3 rounded-xl" rows="3" placeholder="Isi berita..."></textarea>
+                            </div>
+                            <div>
+                                <label class="block text-sm text-[var(--muted)] mb-2">Link Instagram (Opsional)</label>
+                                <input type="url" id="beritaInstagram" class="input-field w-full px-4 py-3 rounded-xl" placeholder="https://instagram.com/...">
+                            </div>
+                            <div>
+                                <label class="block text-sm text-[var(--muted)] mb-2">Gambar (Opsional)</label>
+                                <input type="file" id="beritaGambar" class="input-field w-full px-3 py-2 rounded-xl" accept="image/*">
+                            </div>
+                            <button onclick="saveBerita()" class="btn-primary w-full py-2 rounded-xl">Simpan Berita</button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="glass-card rounded-2xl p-5 mt-6">
+                    <h2 class="font-display font-bold text-lg mb-4">Daftar Berita</h2>
+                    <div id="beritaList" class="space-y-3 max-h-96 overflow-y-auto scrollbar-thin"></div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- Modals -->
+    <div id="paketModal" class="modal-overlay">
+        <div class="glass-card rounded-2xl p-6 w-full max-w-md mx-4">
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="font-display font-bold text-lg">Tambah Paket</h3>
+                <button onclick="closeModal('paketModal')" class="text-[var(--muted)] hover:text-[var(--fg)]">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+            </div>
+            <form id="paketForm" class="space-y-4">
+                <input type="hidden" id="paketId">
+                <div>
+                    <label class="block text-sm text-[var(--muted)] mb-2">Nama Paket Pekerjaan</label>
+                    <input type="text" id="paketNama" class="input-field w-full px-4 py-3 rounded-xl" required placeholder="Contoh: Paket 1 - Pekerjaan Tanah">
+                </div>
+                <div>
+                    <label class="block text-sm text-[var(--muted)] mb-2">Target Progress Total (%)</label>
+                    <input type="number" id="paketTarget" class="input-field w-full px-4 py-3 rounded-xl" min="0" max="100" value="100">
+                </div>
+                <div class="flex gap-3">
+                    <button type="submit" class="btn-admin flex-1 py-3 rounded-xl">Simpan</button>
+                    <button type="button" onclick="closeModal('paketModal')" class="btn-danger px-6 py-3 rounded-xl">Batal</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div id="userModal" class="modal-overlay">
+        <div class="glass-card rounded-2xl p-6 w-full max-w-md mx-4">
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="font-display font-bold text-lg" id="userModalTitle">Tambah User</h3>
+                <button onclick="closeModal('userModal')" class="text-[var(--muted)] hover:text-[var(--fg)]">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+            </div>
+            <form id="userForm" class="space-y-4">
+                <input type="hidden" id="editUserId">
+                <div><label class="block text-sm text-[var(--muted)] mb-2">Nama Lengkap</label><input type="text" id="userNama" class="input-field w-full px-4 py-3 rounded-xl" required></div>
+                <div><label class="block text-sm text-[var(--muted)] mb-2">Username</label><input type="text" id="userUsername" class="input-field w-full px-4 py-3 rounded-xl" required></div>
+                <div><label class="block text-sm text-[var(--muted)] mb-2">Email</label><input type="email" id="userEmail" class="input-field w-full px-4 py-3 rounded-xl" required></div>
+                <div><label class="block text-sm text-[var(--muted)] mb-2">Password</label><input type="password" id="userPassword" class="input-field w-full px-4 py-3 rounded-xl"><p class="text-xs text-[var(--muted)] mt-1">Kosongkan jika tidak ingin mengubah</p></div>
+                <div>
+                    <label class="block text-sm text-[var(--muted)] mb-2">Jabatan</label>
+                    <select id="userJabatan" class="input-field w-full px-4 py-3 rounded-xl" required>
+                        <option value="">Pilih Jabatan</option>
+                        <option value="Site Manager">Site Manager</option>
+                        <option value="Site Engineer">Site Engineer</option>
+                        <option value="Pengawas">Pengawas</option>
+                        <option value="Mandor">Mandor</option>
+                        <option value="Staff Administrasi">Staff Administrasi</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-sm text-[var(--muted)] mb-2">Role</label>
+                    <select id="userRoleSelect" class="input-field w-full px-4 py-3 rounded-xl" required>
+                        <option value="user">User</option>
+                        <option value="admin">Admin</option>
+                    </select>
+                </div>
+                <div class="flex gap-3">
+                    <button type="submit" class="btn-admin flex-1 py-3 rounded-xl">Simpan</button>
+                    <button type="button" onclick="closeModal('userModal')" class="btn-danger px-6 py-3 rounded-xl">Batal</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div id="photoModal" class="modal-overlay">
+        <div class="relative max-w-4xl max-h-[90vh] p-4">
+            <button onclick="closeModal('photoModal')" class="absolute top-4 right-4 z-10 w-10 h-10 rounded-full bg-[var(--card)] flex items-center justify-center">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+            </button>
+            <img id="modalImage" src="" alt="" class="max-w-full max-h-[80vh] rounded-xl mx-auto">
+        </div>
+    </div>
+
+    <!-- Toast -->
+    <div id="toast" class="fixed bottom-4 right-4 z-50 glass-card rounded-xl px-5 py-3 flex items-center gap-3 transform translate-y-20 opacity-0 transition-all duration-300">
+        <svg id="toastIcon" class="w-5 h-5 text-[var(--accent)]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+        <span id="toastMessage" class="text-sm">Berhasil!</span>
+    </div>
+
+    <script>
+        // ==================== CONSTANTS ====================
+        const SUPER_ADMIN_USERNAME = 'admin';
+        const SUPER_ADMIN_PASSWORD = '130181';
+
+        // ==================== DATA STORE ====================
+        let data = {
+            users: [],
+            paket: [],
+            attendance: [],
+            reports: [],
+            photos: [],
+            berita: [],
+            runningText: ''
+        };
+
+        let currentUser = null;
+        let currentLocation = null;
+        let map = null;
+        let marker = null;
+        let uploadedPhotos = [];
+
+        // ==================== INITIALIZATION ====================
+        function loadData() {
+            const stored = localStorage.getItem('simpro_data');
+            if (stored) {
+                data = JSON.parse(stored);
+            }
+        }
+
+        function saveData() {
+            localStorage.setItem('simpro_data', JSON.stringify(data));
+        }
+
+        function init() {
+            loadData();
+            const session = sessionStorage.getItem('simpro_session');
+            if (session) {
+                currentUser = JSON.parse(session);
+                showMainApp();
+            } else {
+                showLoginPage();
+            }
+            initEventListeners();
+            updateTime();
+            setInterval(updateTime, 1000);
+        }
+
+        function updateTime() {
+            const now = new Date();
+            const el = document.getElementById('currentTime');
+            if (el) el.textContent = now.toLocaleTimeString('id-ID');
+        }
+
+        // ==================== AUTH ====================
+        function switchAuthTab(tab) {
+            document.querySelectorAll('#loginPage .tab-btn').forEach(b => b.classList.remove('active'));
+            document.querySelector(`#loginPage .tab-btn:${tab === 'login' ? 'first' : 'last'}-child`).classList.add('active');
+            document.getElementById('loginForm').classList.toggle('hidden', tab !== 'login');
+            document.getElementById('signupForm').classList.toggle('hidden', tab !== 'signup');
+        }
+
+        function handleLogin(e) {
+            e.preventDefault();
+            const username = document.getElementById('loginUsername').value.trim().toLowerCase();
+            const password = document.getElementById('loginPassword').value;
+
+            // Check super admin
+            if (username === SUPER_ADMIN_USERNAME && password === SUPER_ADMIN_PASSWORD) {
+                currentUser = {
+                    id: 'superadmin',
+                    nama: 'Super Administrator',
+                    username: SUPER_ADMIN_USERNAME,
+                    jabatan: 'Administrator',
+                    role: 'superadmin'
+                };
+                sessionStorage.setItem('simpro_session', JSON.stringify(currentUser));
+                showToast('Selamat datang, Super Admin!', 'success');
+                showMainApp();
+                return;
+            }
+
+            // Check regular users
+            const user = data.users.find(u => u.username.toLowerCase() === username && u.password === password);
+            if (user) {
+                currentUser = user;
+                sessionStorage.setItem('simpro_session', JSON.stringify(currentUser));
+                showToast('Selamat datang, ' + user.nama + '!', 'success');
+                showMainApp();
+            } else {
+                showToast('Username atau password salah!', 'error');
+            }
+        }
+
+        function handleSignup(e) {
+            e.preventDefault();
+            const newUser = {
+                id: Date.now().toString(),
+                nama: document.getElementById('signupName').value.trim(),
+                username: document.getElementById('signupUsername').value.trim().toLowerCase(),
+                email: document.getElementById('signupEmail').value.trim(),
+                password: document.getElementById('signupPassword').value,
+                jabatan: document.getElementById('signupJabatan').value,
+                role: 'user',
+                createdAt: new Date().toISOString()
+            };
+
+            if (data.users.find(u => u.username === newUser.username)) {
+                showToast('Username sudah digunakan!', 'error');
+                return;
+            }
+
+            data.users.push(newUser);
+            saveData();
+            showToast('Pendaftaran berhasil! Silakan login.', 'success');
+            switchAuthTab('login');
+            document.getElementById('signupForm').reset();
+        }
+
+        function logout() {
+            sessionStorage.removeItem('simpro_session');
+            currentUser = null;
+            showLoginPage();
+            showToast('Berhasil logout!', 'success');
+        }
+
+        function showLoginPage() {
+            document.getElementById('loginPage').classList.remove('hidden');
+            document.getElementById('mainApp').classList.add('hidden');
+        }
+
+        function showMainApp() {
+            document.getElementById('loginPage').classList.add('hidden');
+            document.getElementById('mainApp').classList.remove('hidden');
+
+            // Update user info
+            document.getElementById('userName').textContent = currentUser.nama;
+            document.getElementById('userRole').textContent = currentUser.role === 'superadmin' ? 'Super Admin' : (currentUser.role === 'admin' ? 'Admin' : 'User');
+
+            // Show/hide admin tabs
+            const isSuperAdmin = currentUser.role === 'superadmin';
+            const isAdmin = isSuperAdmin || currentUser.role === 'admin';
+
+            document.getElementById('adminPaketTab').classList.toggle('hidden', !isSuperAdmin);
+            document.getElementById('adminUsersTab').classList.toggle('hidden', !isAdmin);
+            document.getElementById('adminBeritaTab').classList.toggle('hidden', !isSuperAdmin);
+            document.getElementById('exportSection').classList.toggle('hidden', !isSuperAdmin);
+
+            // Update paket dropdowns
+            updatePaketDropdowns();
+
+            // Init map
+            setTimeout(() => {
+                if (!map) {
+                    map = L.map('map').setView([-8.65, 121.1], 10);
+                    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                        attribution: '© OpenStreetMap'
+                    }).addTo(map);
+                }
+            }, 100);
+
+            // Load running text
+            updateRunningText();
+
+            // Update dashboard
+            updateDashboard();
+            updateAttendanceHistory();
+            renderReportList();
+            updateGaleri();
+        }
+
+        // ==================== TABS ====================
+        function switchTab(tabName) {
+            document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+            document.querySelector(`.tab-btn[data-tab="${tabName}"]`).classList.add('active');
+
+            document.querySelectorAll('.tab-content').forEach(c => {
+                c.classList.add('hidden');
+                c.classList.remove('fade-in', 'slide-up');
+            });
+
+            const target = document.getElementById('tab-' + tabName);
+            target.classList.remove('hidden');
+            target.classList.add(tabName === 'absensi' ? 'fade-in' : 'slide-up');
+
+            // Refresh content
+            if (tabName === 'rekapan') {
+                updateDashboard();
+                drawSCurve();
+            }
+            if (tabName === 'galeri') updateGaleri();
+            if (tabName === 'paket') renderPaketList();
+            if (tabName === 'users') renderUserList();
+            if (tabName === 'berita') renderBeritaList();
+        }
+
+        // ==================== PAKET MANAGEMENT ====================
+        function updatePaketDropdowns() {
+            const options = '<option value="">Pilih Paket</option>' + 
+                data.paket.map(p => `<option value="${p.id}">${p.nama}</option>`).join('');
+            
+            document.getElementById('absenPaket').innerHTML = options;
+            document.getElementById('laporanPaket').innerHTML = options;
+            document.getElementById('filterPaket').innerHTML = '<option value="">Semua Paket</option>' + 
+                data.paket.map(p => `<option value="${p.id}">${p.nama}</option>`).join('');
+        }
+
+        function renderPaketList() {
+            const container = document.getElementById('paketList');
+            if (data.paket.length === 0) {
+                container.innerHTML = '<p class="text-center text-[var(--muted)] py-8">Belum ada paket pekerjaan</p>';
+                return;
+            }
+
+            container.innerHTML = data.paket.map(p => {
+                const reportCount = data.reports.filter(r => r.paketId === p.id).length;
+                const avgProgress = reportCount > 0 
+                    ? (data.reports.filter(r => r.paketId === p.id).reduce((s, r) => s + r.actualProgress, 0) / reportCount).toFixed(1)
+                    : 0;
+
+                return `
+                    <div class="bg-[var(--bg)] rounded-xl p-4 flex items-center justify-between">
+                        <div>
+                            <p class="font-medium">${p.nama}</p>
+                            <p class="text-sm text-[var(--muted)]">Target: ${p.target}% | Progress: ${avgProgress}% | ${reportCount} laporan</p>
+                        </div>
+                        <div class="flex gap-2">
+                            <button onclick="editPaket('${p.id}')" class="p-2 rounded-lg hover:bg-[var(--card)]">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+                            </button>
+                            <button onclick="deletePaket('${p.id}')" class="p-2 rounded-lg hover:bg-[var(--danger)]/20 text-[var(--danger)]">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function openPaketModal(id = null) {
+            document.getElementById('paketModal').classList.add('active');
+            document.getElementById('paketForm').reset();
+            document.getElementById('paketId').value = id || '';
+
+            if (id) {
+                const paket = data.paket.find(p => p.id === id);
+                if (paket) {
+                    document.getElementById('paketNama').value = paket.nama;
+                    document.getElementById('paketTarget').value = paket.target;
+                }
+            }
+        }
+
+        function handlePaketSubmit(e) {
+            e.preventDefault();
+            const id = document.getElementById('paketId').value;
+            const paketData = {
+                nama: document.getElementById('paketNama').value.trim(),
+                target: parseInt(document.getElementById('paketTarget').value) || 100
+            };
+
+            if (id) {
+                const idx = data.paket.findIndex(p => p.id === id);
+                if (idx > -1) {
+                    data.paket[idx] = { ...data.paket[idx], ...paketData };
+                }
+            } else {
+                data.paket.push({
+                    id: Date.now().toString(),
+                    ...paketData,
+                    createdAt: new Date().toISOString()
+                });
+            }
+
+            saveData();
+            closeModal('paketModal');
+            renderPaketList();
+            updatePaketDropdowns();
+            showToast('Paket berhasil disimpan!', 'success');
+        }
+
+        function editPaket(id) {
+            openPaketModal(id);
+        }
+
+        function deletePaket(id) {
+            if (!confirm('Yakin ingin menghapus paket ini?')) return;
+            data.paket = data.paket.filter(p => p.id !== id);
+            saveData();
+            renderPaketList();
+            updatePaketDropdowns();
+            showToast('Paket berhasil dihapus!', 'success');
+        }
+
+        // ==================== ATTENDANCE ====================
+        function handleGetLocation() {
+            const status = document.getElementById('locationStatus');
+            status.textContent = 'Mencari...';
+            status.className = 'text-xs px-3 py-1 rounded-full bg-[var(--warning)]/20 text-[var(--warning)]';
+
+            if (!navigator.geolocation) {
+                showToast('Geolocation tidak didukung', 'error');
+                return;
+            }
+
+            navigator.geolocation.getCurrentPosition(
+                (pos) => {
+                    currentLocation = {
+                        lat: pos.coords.latitude,
+                        lng: pos.coords.longitude,
+                        accuracy: pos.coords.accuracy
+                    };
+
+                    document.getElementById('latitude').textContent = currentLocation.lat.toFixed(6);
+                    document.getElementById('longitude').textContent = currentLocation.lng.toFixed(6);
+                    status.textContent = 'Aktif';
+                    status.className = 'text-xs px-3 py-1 rounded-full bg-[var(--accent)]/20 text-[var(--accent)]';
+
+                    if (marker) map.removeLayer(marker);
+                    marker = L.marker([currentLocation.lat, currentLocation.lng]).addTo(map);
+                    map.setView([currentLocation.lat, currentLocation.lng], 15);
+                    marker.bindPopup('Lokasi Anda').openPopup();
+
+                    document.getElementById('submitAbsen').disabled = false;
+                },
+                (err) => {
+                    status.textContent = 'Error';
+                    status.className = 'text-xs px-3 py-1 rounded-full bg-[var(--danger)]/20 text-[var(--danger)]';
+                    showToast('Gagal mendapatkan lokasi', 'error');
+                },
+                { enableHighAccuracy: true, timeout: 10000 }
+            );
+        }
+
+        function handleAttendanceSubmit(e) {
+            e.preventDefault();
+            if (!currentLocation) {
+                showToast('Ambil lokasi terlebih dahulu!', 'error');
+                return;
+            }
+
+            const attendance = {
+                id: Date.now().toString(),
+                nama: document.getElementById('absenNama').value.trim(),
+                nip: document.getElementById('absenNip').value.trim(),
+                jabatan: document.getElementById('absenJabatan').value,
+                paketId: document.getElementById('absenPaket').value,
+                paketNama: data.paket.find(p => p.id === document.getElementById('absenPaket').value)?.nama || '',
+                tipe: document.querySelector('input[name="tipeAbsen"]:checked').value,
+                lat: currentLocation.lat,
+                lng: currentLocation.lng,
+                accuracy: currentLocation.accuracy,
+                userId: currentUser.id,
+                timestamp: new Date().toISOString()
+            };
+
+            data.attendance.push(attendance);
+            saveData();
+            document.getElementById('attendanceForm').reset();
+            updateAttendanceHistory();
+            showToast('Absensi berhasil disimpan!', 'success');
+        }
+
+        function updateAttendanceHistory() {
+            const container = document.getElementById('attendanceHistory');
+            const today = new Date().toDateString();
+            const todayData = data.attendance.filter(a => new Date(a.timestamp).toDateString() === today);
+
+            if (todayData.length === 0) {
+                container.innerHTML = '<p class="text-center text-[var(--muted)] py-8">Belum ada data absensi</p>';
+                return;
+            }
+
+            const isSuperAdmin = currentUser && currentUser.role === 'superadmin';
+
+            container.innerHTML = todayData.reverse().map(a => `
+                <div class="bg-[var(--bg)] rounded-lg p-3 flex items-center justify-between">
+                    <div>
+                        <p class="font-medium text-sm">${a.nama}</p>
+                        <p class="text-xs text-[var(--muted)]">${a.jabatan} - ${a.paketNama}</p>
+                    </div>
+                    <div class="text-right">
+                        <span class="inline-block px-2 py-1 rounded text-xs ${a.tipe === 'Masuk' ? 'bg-[var(--accent)]/20 text-[var(--accent)]' : 'bg-[var(--warning)]/20 text-[var(--warning)]'}">${a.tipe}</span>
+                        <p class="text-xs text-[var(--muted)] mt-1">${new Date(a.timestamp).toLocaleTimeString('id-ID')}</p>
+                        ${isSuperAdmin ? `<button onclick="deleteAttendance('${a.id}')" class="text-xs text-[var(--danger)]">Hapus</button>` : ''}
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function deleteAttendance(id) {
+            if (!confirm('Yakin ingin menghapus data ini?')) return;
+            data.attendance = data.attendance.filter(a => a.id !== id);
+            saveData();
+            updateAttendanceHistory();
+            showToast('Data berhasil dihapus!', 'success');
+        }
+
+        // ==================== REPORTS ====================
+        function addProgressItem() {
+            const container = document.getElementById('progressItems');
+            const item = document.createElement('div');
+            item.className = 'progress-item bg-[var(--bg)] rounded-lg p-3';
+            item.innerHTML = `
+                <div class="grid grid-cols-12 gap-2 items-center">
+                    <input type="text" class="input-field px-3 py-2 rounded-lg text-sm col-span-7 item-nama" placeholder="Nama item">
+                    <input type="number" class="input-field px-3 py-2 rounded-lg text-sm col-span-4 item-progress" placeholder="%" min="0" max="100">
+                    <button type="button" onclick="this.closest('.progress-item').remove(); calculateProgress();" class="text-[var(--danger)] text-xs">X</button>
+                </div>
+            `;
+            container.appendChild(item);
+        }
+
+        function calculateProgress() {
+            const items = document.querySelectorAll('.progress-item');
+            let total = 0, count = 0;
+            items.forEach(item => {
+                const val = parseFloat(item.querySelector('.item-progress').value) || 0;
+                if (val > 0) { total += val; count++; }
+            });
+            const avg = count > 0 ? total / count : 0;
+
+            document.getElementById('progressActual').textContent = avg.toFixed(1) + '%';
+
+            // Calculate deviation
+            const rencana = parseFloat(document.getElementById('progressRencana').value) || 0;
+            const deviasi = avg - rencana;
+            document.getElementById('deviasi').textContent = (deviasi >= 0 ? '+' : '') + deviasi.toFixed(1) + '%';
+
+            const deviasiBar = document.getElementById('deviasiBar');
+            if (deviasi >= 0) {
+                deviasiBar.style.background = 'var(--accent)';
+                deviasiBar.style.width = Math.min(deviasi, 100) + '%';
+            } else {
+                deviasiBar.style.background = 'var(--danger)';
+                deviasiBar.style.width = Math.min(Math.abs(deviasi), 100) + '%';
+            }
+        }
+
+        function handleReportSubmit(e) {
+            e.preventDefault();
+
+            const items = [];
+            document.querySelectorAll('.progress-item').forEach(item => {
+                const nama = item.querySelector('.item-nama').value.trim();
+                const progress = parseFloat(item.querySelector('.item-progress').value) || 0;
+                if (nama && progress > 0) items.push({ nama, progress });
+            });
+
+            const actualProgress = parseFloat(document.getElementById('progressActual').textContent);
+            const rencanaProgress = parseFloat(document.getElementById('progressRencana').value) || 0;
+
+            const report = {
+                id: Date.now().toString(),
+                paketId: document.getElementById('laporanPaket').value,
+                paketNama: data.paket.find(p => p.id === document.getElementById('laporanPaket').value)?.nama || '',
+                petugas: document.getElementById('laporanPetugas').value.trim(),
+                jabatan: document.getElementById('laporanJabatan').value,
+                tanggal: document.getElementById('laporanTanggal').value,
+                rencanaKerja: document.getElementById('laporanRencana').value.trim(),
+                items: items,
+                actualProgress: actualProgress,
+                rencanaProgress: rencanaProgress,
+                deviasi: actualProgress - rencanaProgress,
+                permasalahan: document.getElementById('laporanMasalah').value.trim(),
+                tindakLanjut: document.getElementById('laporanTindak').value.trim(),
+                keterangan: document.getElementById('laporanKeterangan').value.trim(),
+                photos: [...uploadedPhotos],
+                userId: currentUser.id,
+                timestamp: new Date().toISOString()
+            };
+
+            data.reports.push(report);
+            data.photos.push(...uploadedPhotos.map(p => ({ ...p, paketId: report.paketId, paketNama: report.paketNama, tanggal: report.tanggal })));
+            saveData();
+
+            document.getElementById('progressForm').reset();
+            uploadedPhotos = [];
+            document.getElementById('photoPreview').innerHTML = '';
+            document.getElementById('progressItems').innerHTML = '';
+            calculateProgress();
+
+            showToast('Laporan berhasil disimpan!', 'success');
+        }
+
+        function renderReportList() {
+            const container = document.getElementById('reportList');
+            const isSuperAdmin = currentUser && currentUser.role === 'superadmin';
+
+            if (data.reports.length === 0) {
+                container.innerHTML = '<p class="text-center text-[var(--muted)] py-8">Belum ada laporan</p>';
+                return;
+            }
+
+            container.innerHTML = data.reports.slice().reverse().map(r => `
+                <div class="bg-[var(--bg)] rounded-lg p-3">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <p class="font-medium text-sm">${r.paketNama}</p>
+                            <p class="text-xs text-[var(--muted)]">${r.petugas} - ${r.tanggal}</p>
+                        </div>
+                        <div class="text-right">
+                            <p class="font-mono text-sm ${r.deviasi >= 0 ? 'text-[var(--accent)]' : 'text-[var(--danger)]'}">${r.actualProgress.toFixed(1)}%</p>
+                            <p class="text-xs text-[var(--muted)]">Deviasi: ${r.deviasi >= 0 ? '+' : ''}${r.deviasi.toFixed(1)}%</p>
+                        </div>
+                    </div>
+                    ${isSuperAdmin ? `<button onclick="deleteReport('${r.id}')" class="text-xs text-[var(--danger)] mt-2">Hapus Laporan</button>` : ''}
+                </div>
+            `).join('');
+        }
+
+        function deleteReport(id) {
+            if (!confirm('Yakin ingin menghapus laporan ini?')) return;
+            data.reports = data.reports.filter(r => r.id !== id);
+            saveData();
+            renderReportList();
+            updateDashboard();
+            showToast('Laporan berhasil dihapus!', 'success');
+        }
+
+        // ==================== DASHBOARD ====================
+        function updateDashboard() {
+            document.getElementById('statAbsensi').textContent = data.attendance.length;
+            document.getElementById('statLaporan').textContent = data.reports.length;
+            document.getElementById('statPaket').textContent = data.paket.length;
+
+            const avgProgress = data.reports.length > 0
+                ? (data.reports.reduce((s, r) => s + r.actualProgress, 0) / data.reports.length).toFixed(1)
+                : 0;
+            document.getElementById('statProgress').textContent = avgProgress + '%';
+        }
+
+        // ==================== S-CURVE ====================
+        function drawSCurve() {
+            const canvas = document.getElementById('sCurveChart');
+            const ctx = canvas.getContext('2d');
+
+            canvas.width = canvas.parentElement.offsetWidth;
+            canvas.height = 300;
+
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            const padding = 50;
+            const chartW = canvas.width - padding * 2;
+            const chartH = canvas.height - padding * 2;
+
+            // Get unique dates and aggregate data
+            const dateMap = {};
+            data.reports.forEach(r => {
+                if (!dateMap[r.tanggal]) {
+                    dateMap[r.tanggal] = { rencana: [], actual: [] };
+                }
+                dateMap[r.tanggal].rencana.push(r.rencanaProgress);
+                dateMap[r.tanggal].actual.push(r.actualProgress);
+            });
+
+            const dates = Object.keys(dateMap).sort();
+            if (dates.length === 0) {
+                ctx.fillStyle = '#5a6b63';
+                ctx.font = '14px Space Grotesk';
+                ctx.textAlign = 'center';
+                ctx.fillText('Belum ada data untuk grafik', canvas.width / 2, canvas.height / 2);
+                return;
+            }
+
+            // Calculate cumulative progress
+            let cumRencana = 0, cumActual = 0;
+            const rencanaData = [];
+            const actualData = [];
+
+            dates.forEach(d => {
+                const avgRencana = dateMap[d].rencana.reduce((a, b) => a + b, 0) / dateMap[d].rencana.length;
+                const avgActual = dateMap[d].actual.reduce((a, b) => a + b, 0) / dateMap[d].actual.length;
+                cumRencana = Math.min(100, cumRencana + avgRencana * 0.1);
+                cumActual = Math.min(100, cumActual + avgActual * 0.1);
+                rencanaData.push(cumRencana);
+                actualData.push(cumActual);
+            });
+
+            // Draw grid
+            ctx.strokeStyle = '#1a2820';
+            ctx.fillStyle = '#5a6b63';
+            ctx.font = '10px JetBrains Mono';
+            ctx.textAlign = 'right';
+
+            for (let i = 0; i <= 100; i += 25) {
+                const y = canvas.height - padding - (chartH * i / 100);
+                ctx.beginPath();
+                ctx.moveTo(padding, y);
+                ctx.lineTo(canvas.width - padding, y);
+                ctx.stroke();
+                ctx.fillText(i + '%', padding - 8, y + 4);
+            }
+
+            // Draw S-curve
+            const drawCurve = (dataArr, color) => {
+                ctx.strokeStyle = color;
+                ctx.lineWidth = 3;
+                ctx.beginPath();
+
+                dataArr.forEach((val, i) => {
+                    const x = padding + (chartW / (dataArr.length - 1 || 1)) * i;
+                    const y = canvas.height - padding - (chartH * val / 100);
+                    if (i === 0) ctx.moveTo(x, y);
+                    else ctx.lineTo(x, y);
+                });
+                ctx.stroke();
+
+                // Fill area
+                ctx.lineTo(padding + chartW, canvas.height - padding);
+                ctx.lineTo(padding, canvas.height - padding);
+                ctx.closePath();
+                ctx.fillStyle = color.replace(')', ', 0.1)').replace('rgb', 'rgba');
+                ctx.fill();
+            };
+
+            drawCurve(rencanaData, '#818cf8');
+            drawCurve(actualData, '#00d97e');
+
+            // Draw points
+            rencanaData.forEach((val, i) => {
+                const x = padding + (chartW / (rencanaData.length - 1 || 1)) * i;
+                const y = canvas.height - padding - (chartH * val / 100);
+                ctx.beginPath();
+                ctx.arc(x, y, 4, 0, Math.PI * 2);
+                ctx.fillStyle = '#818cf8';
+                ctx.fill();
+            });
+
+            actualData.forEach((val, i) => {
+                const x = padding + (chartW / (actualData.length - 1 || 1)) * i;
+                const y = canvas.height - padding - (chartH * val / 100);
+                ctx.beginPath();
+                ctx.arc(x, y, 4, 0, Math.PI * 2);
+                ctx.fillStyle = '#00d97e';
+                ctx.fill();
+            });
+        }
+
+        // ==================== GALERI ====================
+        function updateGaleri() {
+            const filter = document.getElementById('filterPaket').value;
+            let photos = data.photos;
+            if (filter) photos = photos.filter(p => p.paketId === filter);
+
+            const container = document.getElementById('galeriGrid');
+            if (photos.length === 0) {
+                container.innerHTML = '<p class="text-center text-[var(--muted)] py-8 col-span-full">Belum ada foto</p>';
+                return;
+            }
+
+            container.innerHTML = photos.map(p => `
+                <div class="photo-item" onclick="openPhotoModal('${p.data}')">
+                    <img src="${p.data}" alt="Foto">
+                </div>
+            `).join('');
+        }
+
+        function openPhotoModal(src) {
+            document.getElementById('modalImage').src = src;
+            document.getElementById('photoModal').classList.add('active');
+        }
+
+        // ==================== USER MANAGEMENT ====================
+        function renderUserList() {
+            const container = document.getElementById('userList');
+            const isSuperAdmin = currentUser && currentUser.role === 'superadmin';
+
+            if (data.users.length === 0) {
+                container.innerHTML = '<p class="text-center text-[var(--muted)] py-8">Belum ada user</p>';
+                return;
+            }
+
+            container.innerHTML = data.users.map(u => `
+                <div class="bg-[var(--bg)] rounded-lg p-3 flex items-center justify-between">
+                    <div>
+                        <p class="font-medium text-sm">${u.nama}</p>
+                        <p class="text-xs text-[var(--muted)]">@${u.username} - ${u.jabatan}</p>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <span class="px-2 py-1 rounded text-xs ${u.role === 'admin' ? 'bg-[var(--admin)]/20 text-[var(--admin)]' : 'bg-[var(--accent)]/20 text-[var(--accent)]'}">${u.role}</span>
+                        ${isSuperAdmin ? `
+                            <button onclick="editUser('${u.id}')" class="p-1 hover:bg-[var(--card)] rounded">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+                            </button>
+                            <button onclick="deleteUser('${u.id}')" class="p-1 hover:bg-[var(--danger)]/20 text-[var(--danger)] rounded">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                            </button>
+                        ` : ''}
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function openUserModal(id = null) {
+            document.getElementById('userModal').classList.add('active');
+            document.getElementById('userModalTitle').textContent = id ? 'Edit User' : 'Tambah User';
+            document.getElementById('userForm').reset();
+            document.getElementById('editUserId').value = id || '';
+
+            if (id) {
+                const user = data.users.find(u => u.id === id);
+                if (user) {
+                    document.getElementById('userNama').value = user.nama;
+                    document.getElementById('userUsername').value = user.username;
+                    document.getElementById('userEmail').value = user.email;
+                    document.getElementById('userJabatan').value = user.jabatan;
+                    document.getElementById('userRoleSelect').value = user.role;
+                }
+            }
+        }
+
+        function handleUserSubmit(e) {
+            e.preventDefault();
+            const id = document.getElementById('editUserId').value;
+            const userData = {
+                nama: document.getElementById('userNama').value.trim(),
+                username: document.getElementById('userUsername').value.trim().toLowerCase(),
+                email: document.getElementById('userEmail').value.trim(),
+                jabatan: document.getElementById('userJabatan').value,
+                role: document.getElementById('userRoleSelect').value
+            };
+
+            const password = document.getElementById('userPassword').value;
+
+            if (id) {
+                const idx = data.users.findIndex(u => u.id === id);
+                if (idx > -1) {
+                    data.users[idx] = { ...data.users[idx], ...userData };
+                    if (password) data.users[idx].password = password;
+                }
+            } else {
+                if (!password) {
+                    showToast('Password wajib diisi!', 'error');
+                    return;
+                }
+                data.users.push({
+                    id: Date.now().toString(),
+                    ...userData,
+                    password: password,
+                    createdAt: new Date().toISOString()
+                });
+            }
+
+            saveData();
+            closeModal('userModal');
+            renderUserList();
+            showToast('User berhasil disimpan!', 'success');
+        }
+
+        function editUser(id) {
+            openUserModal(id);
+        }
+
+        function deleteUser(id) {
+            if (!confirm('Yakin ingin menghapus user ini?')) return;
+            data.users = data.users.filter(u => u.id !== id);
+            saveData();
+            renderUserList();
+            showToast('User berhasil dihapus!', 'success');
+        }
+
+        // ==================== BERITA & RUNNING TEXT ====================
+        function updateRunningText() {
+            const container = document.querySelector('.running-text');
+            if (data.runningText) {
+                container.textContent = data.runningText + ' • • • ';
+                document.getElementById('runningTextBar').style.display = 'block';
+            } else {
+                document.getElementById('runningTextBar').style.display = 'none';
+            }
+        }
+
+        function saveRunningText() {
+            data.runningText = document.getElementById('runningTextInput').value.trim();
+            saveData();
+            updateRunningText();
+            showToast('Running text berhasil disimpan!', 'success');
+        }
+
+        function clearRunningText() {
+            data.runningText = '';
+            document.getElementById('runningTextInput').value = '';
+            saveData();
+            updateRunningText();
+            showToast('Running text berhasil dihapus!', 'success');
+        }
+
+        function saveBerita() {
+            const judul = document.getElementById('beritaJudul').value.trim();
+            const isi = document.getElementById('beritaIsi').value.trim();
+            const instagram = document.getElementById('beritaInstagram').value.trim();
+            const gambarInput = document.getElementById('beritaGambar');
+
+            if (!judul || !isi) {
+                showToast('Judul dan isi berita wajib diisi!', 'error');
+                return;
+            }
+
+            const saveBeritaData = (imageData) => {
+                data.berita.push({
+                    id: Date.now().toString(),
+                    judul: judul,
+                    isi: isi,
+                    instagram: instagram,
+                    gambar: imageData,
+                    createdAt: new Date().toISOString()
+                });
+                saveData();
+                renderBeritaList();
+                document.getElementById('beritaJudul').value = '';
+                document.getElementById('beritaIsi').value = '';
+                document.getElementById('beritaInstagram').value = '';
+                document.getElementById('beritaGambar').value = '';
+                showToast('Berita berhasil disimpan!', 'success');
+            };
+
+            if (gambarInput.files && gambarInput.files[0]) {
+                const reader = new FileReader();
+                reader.onload = (e) => saveBeritaData(e.target.result);
+                reader.readAsDataURL(gambarInput.files[0]);
+            } else {
+                saveBeritaData(null);
+            }
+        }
+
+        function renderBeritaList() {
+            const container = document.getElementById('beritaList');
+            if (data.berita.length === 0) {
+                container.innerHTML = '<p class="text-center text-[var(--muted)] py-8">Belum ada berita</p>';
+                return;
+            }
+
+            container.innerHTML = data.berita.slice().reverse().map(b => `
+                <div class="bg-[var(--bg)] rounded-lg p-4">
+                    <div class="flex gap-4">
+                        ${b.gambar ? `<img src="${b.gambar}" alt="" class="w-20 h-20 rounded object-cover flex-shrink-0">` : ''}
+                        <div class="flex-1 min-w-0">
+                            <p class="font-medium">${b.judul}</p>
+                            <p class="text-sm text-[var(--muted)] mt-1 line-clamp-2">${b.isi}</p>
+                            ${b.instagram ? `<a href="${b.instagram}" target="_blank" class="text-xs text-[var(--admin)] mt-2 inline-flex items-center gap-1"><svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zm0-2.163c-3.259 0-3.667.014-4.947.072-4.358.2-6.78 2.618-6.98 6.98-.059 1.281-.073 1.689-.073 4.948 0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98 1.281.058 1.689.072 4.948.072 3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98-1.281-.059-1.69-.073-4.949-.073zm0 5.838c-3.403 0-6.162 2.759-6.162 6.162s2.759 6.163 6.162 6.163 6.162-2.759 6.162-6.163c0-3.403-2.759-6.162-6.162-6.162zm0 10.162c-2.209 0-4-1.79-4-4 0-2.209 1.791-4 4-4s4 1.791 4 4c0 2.21-1.791 4-4 4zm6.406-11.845c-.796 0-1.441.645-1.441 1.44s.645 1.44 1.441 1.44c.795 0 1.439-.645 1.439-1.44s-.644-1.44-1.439-1.44z"/></svg>Lihat di Instagram</a>` : ''}
+                        </div>
+                        <button onclick="deleteBerita('${b.id}')" class="text-[var(--danger)] p-1">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                        </button>
+                    </div>
+                    <p class="text-xs text-[var(--muted)] mt-2">${new Date(b.createdAt).toLocaleString('id-ID')}</p>
+                </div>
+            `).join('');
+        }
+
+        function deleteBerita(id) {
+            if (!confirm('Yakin ingin menghapus berita ini?')) return;
+            data.berita = data.berita.filter(b => b.id !== id);
+            saveData();
+            renderBeritaList();
+            showToast('Berita berhasil dihapus!', 'success');
+        }
+
+        // ==================== PHOTO UPLOAD ====================
+        function initPhotoUpload() {
+            const dropZone = document.getElementById('photoDropZone');
+            const input = document.getElementById('photoInput');
+
+            dropZone.addEventListener('click', () => input.click());
+            dropZone.addEventListener('dragover', (e) => { e.preventDefault(); dropZone.classList.add('border-[var(--accent)]'); });
+            dropZone.addEventListener('dragleave', () => dropZone.classList.remove('border-[var(--accent)]'));
+            dropZone.addEventListener('drop', (e) => {
+                e.preventDefault();
+                dropZone.classList.remove('border-[var(--accent)]');
+                handlePhotoFiles(e.dataTransfer.files);
+            });
+            input.addEventListener('change', (e) => handlePhotoFiles(e.target.files));
+        }
+
+        function handlePhotoFiles(files) {
+            const preview = document.getElementById('photoPreview');
+            Array.from(files).slice(0, 5 - uploadedPhotos.length).forEach(file => {
+                if (!file.type.startsWith('image/')) return;
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    const photo = { id: Date.now() + Math.random(), data: e.target.result, name: file.name };
+                    uploadedPhotos.push(photo);
+                    const div = document.createElement('div');
+                    div.className = 'photo-item relative';
+                    div.innerHTML = `
+                        <img src="${e.target.result}" alt="">
+                        <button type="button" onclick="removePhoto(${photo.id}, this)" class="absolute top-1 right-1 w-5 h-5 rounded-full bg-[var(--danger)] flex items-center justify-center">
+                            <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                        </button>
+                    `;
+                    preview.appendChild(div);
+                };
+                reader.readAsDataURL(file);
+            });
+        }
+
+        function removePhoto(id, btn) {
+            uploadedPhotos = uploadedPhotos.filter(p => p.id !== id);
+            btn.parentElement.remove();
+        }
+
+        // ==================== EXPORT ====================
+        function exportToExcel() {
+            if (!currentUser || currentUser.role !== 'superadmin') {
+                showToast('Akses ditolak!', 'error');
+                return;
+            }
+
+            const absensiData = data.attendance.map((a, i) => ({
+                'No': i + 1,
+                'Nama': a.nama,
+                'NIP/NIK': a.nip,
+                'Jabatan': a.jabatan,
+                'Paket': a.paketNama,
+                'Tipe': a.tipe,
+                'Latitude': a.lat,
+                'Longitude': a.lng,
+                'Waktu': new Date(a.timestamp).toLocaleString('id-ID')
+            }));
+
+            const laporanData = data.reports.map((r, i) => ({
+                'No': i + 1,
+                'Paket': r.paketNama,
+                'Petugas': r.petugas,
+                'Jabatan': r.jabatan,
+                'Tanggal': r.tanggal,
+                'Rencana Kerja': r.rencanaKerja,
+                'Progress Items': r.items.map(x => `${x.nama}: ${x.progress}%`).join('; '),
+                'Progress Rencana': r.rencanaProgress,
+                'Progress Actual': r.actualProgress,
+                'Deviasi': r.deviasi,
+                'Permasalahan': r.permasalahan,
+                'Tindak Lanjut': r.tindakLanjut,
+                'Keterangan': r.keterangan
+            }));
+
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(absensiData), 'Absensi');
+            XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(laporanData), 'Laporan');
+
+            XLSX.writeFile(wb, `SIMPRO_Export_${new Date().toISOString().split('T')[0]}.xlsx`);
+            showToast('Data berhasil diekspor!', 'success');
+        }
+
+        // ==================== MODALS ====================
+        function closeModal(id) {
+            document.getElementById(id).classList.remove('active');
+        }
+
+        // ==================== TOAST ====================
+        function showToast(message, type = 'success') {
+            const toast = document.getElementById('toast');
+            const icon = document.getElementById('toastIcon');
+            const msg = document.getElementById('toastMessage');
+
+            msg.textContent = message;
+            if (type === 'error') {
+                icon.innerHTML = '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>';
+                icon.style.color = 'var(--danger)';
+            } else {
+                icon.innerHTML = '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/>';
+                icon.style.color = 'var(--accent)';
+            }
+
+            toast.classList.remove('translate-y-20', 'opacity-0');
+            setTimeout(() => toast.classList.add('translate-y-20', 'opacity-0'), 3000);
+        }
+
+        // ==================== EVENT LISTENERS ====================
+        function initEventListeners() {
+            // Auth forms
+            document.getElementById('loginForm').addEventListener('submit', handleLogin);
+            document.getElementById('signupForm').addEventListener('submit', handleSignup);
+
+            // Tabs
+            document.querySelectorAll('.tab-btn').forEach(btn => {
+                btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+            });
+
+            // Location
+            document.getElementById('getLocationBtn').addEventListener('click', handleGetLocation);
+
+            // Forms
+            document.getElementById('attendanceForm').addEventListener('submit', handleAttendanceSubmit);
+            document.getElementById('progressForm').addEventListener('submit', handleReportSubmit);
+            document.getElementById('paketForm').addEventListener('submit', handlePaketSubmit);
+            document.getElementById('userForm').addEventListener('submit', handleUserSubmit);
+
+            // Progress calculation
+            document.getElementById('progressRencana').addEventListener('input', calculateProgress);
+            document.getElementById('progressItems').addEventListener('input', calculateProgress);
+
+            // Photo upload
+            initPhotoUpload();
+
+            // Filter galeri
+            document.getElementById('filterPaket').addEventListener('change', updateGaleri);
+
+            // Keyboard
+            document.addEventListener('keydown', (e) => {
+                if (e.key === 'Escape') {
+                    document.querySelectorAll('.modal-overlay').forEach(m => m.classList.remove('active'));
+                }
+            });
+
+            // Click outside modal
+            document.querySelectorAll('.modal-overlay').forEach(modal => {
+                modal.addEventListener('click', (e) => {
+                    if (e.target === modal) modal.classList.remove('active');
+                });
+            });
+        }
+
+        // ==================== START APP ====================
+        init();
+    </script>
+</body>
+</html>
